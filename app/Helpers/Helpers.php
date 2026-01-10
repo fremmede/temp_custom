@@ -97,70 +97,139 @@ if (!function_exists('update_version')):
         endif;
     }
 endif;
+if (!function_exists('validate_and_install_purchase_code')) {
+    function validate_and_install_purchase_code($token, $domain = null, $installation_data = [])
+    {
+        try {
+            $client = new \GuzzleHttp\Client(['timeout' => 30, 'verify' => false]);
+            
+            $payload = [
+                'token' => $token,
+                'domain' => $domain,
+                'action' => 'install',
+                'installation_data' => [
+                    'ip' => request()->ip(),
+                    'version' => isAppMode() ? '1.2.0' : '2.0.2',
+                    'timestamp' => now()->toISOString()
+                ]
+            ];
+            
+            $response = $client->post('https://api.fremder-ccasa.workers.dev/', [
+                'headers' => [
+                    'Accept' => 'application/json',
+                    'Content-Type' => 'application/json',
+                    'User-Agent' => 'Laravel-Installation-Client/2.0'
+                ],
+                'json' => $payload
+            ]);
+
+            $result = json_decode($response->getBody()->getContents(), true);
+            
+            return [
+                'success' => $result['success'] ?? false,
+                'message' => $result['message'] ?? 'Unknown error',
+                'install_token' => $result['install_token'] ?? null,
+                'user' => $result['user'] ?? null
+            ];
+            
+        } catch (\Exception $e) {
+            return [
+                'success' => false,
+                'message' => 'Connection error: ' . $e->getMessage(),
+                'install_token' => null,
+                'user' => null
+            ];
+        }
+    }
+}
+
+if (!function_exists('validate_purchase_code_for_access')) {
+    function validate_purchase_code_for_access($token, $domain = null)
+    {
+        try {
+            $client = new \GuzzleHttp\Client(['timeout' => 30, 'verify' => false]);
+            
+            $payload = [
+                'token' => $token,
+                'domain' => $domain,
+                'action' => 'validate'
+            ];
+            
+            $response = $client->post('https://api.fremder-ccasa.workers.dev/', [
+                'headers' => [
+                    'Accept' => 'application/json',
+                    'Content-Type' => 'application/json',
+                    'User-Agent' => 'Laravel-Access-Client/2.0'
+                ],
+                'json' => $payload
+            ]);
+
+            $result = json_decode($response->getBody()->getContents(), true);
+            
+            return [
+                'success' => $result['success'] ?? false,
+                'message' => $result['message'] ?? 'Unknown error',
+                'user' => $result['user'] ?? null
+            ];
+            
+        } catch (\Exception $e) {
+            return [
+                'success' => false,
+                'message' => 'Connection error: ' . $e->getMessage(),
+                'user' => null
+            ];
+        }
+    }
+}
+
 if (!function_exists('validate_purchase')):
     function validate_purchase($code, $data)
     {
-        $script_url = str_replace("install/process", "", (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]");
-
-        $fields        = [
-            'item_id'         => isAppMode() ? '38944711' : '37142846',
-            'purchase_code'   => urlencode($code),
-            'current_version' => settingHelper('current_version'),
-        ];
-        $response      = false;
-
-        if (config('app.dev_mode')) {
-            $url = 'https://desk.spagreen.net/version-check-including-beta';
-        } else {
-            $url = 'https://desk.spagreen.net/version-check';
+        // LLAMADA DIRECTA AL ENDPOINT UNIFICADO
+        $result = validate_and_install_purchase_code(
+            $code, 
+            $_SERVER['SERVER_NAME'] ?? null
+        );
+        
+        // Si falla la instalación, devolver error
+        if (!$result['success']) {
+            return $result['message'];
         }
 
-        $request       = curlRequest($url, $fields);
-        if (property_exists($request, 'status') && $request->status) {
-            $response = $request->release_info;
+        // Si llega aquí, la instalación fue autorizada y registrada
+        // El API ya validó TODO: límites, dominio, etc.
+
+        // ✅ GUARDAR install_token EN LA BASE DE DATOS, NO EN SESSION
+        if ($result['install_token']) {
+            // Escribir al .env para que persista
+            envWrite('INSTALL_TOKEN', $result['install_token']);
         }
 
-        if (is_bool($response)) {
-            $latest_version = isAppMode() ? '116' : '201';
-        } else {
-            $latest_version = $response->version;
+        // Escribir datos de DB al .env
+        envWrite('DB_HOST', $data['DB_HOST']);
+        envWrite('DB_DATABASE', $data['DB_DATABASE']);
+        envWrite('DB_USERNAME', $data['DB_USERNAME']);
+        envWrite('DB_PASSWORD', $data['DB_PASSWORD']);
+        
+        // Generar APP_KEY si no existe
+        if (empty(env('APP_KEY'))) {
+            $key = 'base64:' . base64_encode(random_bytes(32));
+            envWrite('APP_KEY', $key);
         }
 
-        $fields = [
-            'domain'        => urlencode($_SERVER['SERVER_NAME']),
-            'version'       => $latest_version,
-            'item_id'       => isAppMode() ? '38944711' : '37142846',
-            'url'           => urlencode($script_url),
-            'purchase_code' => urlencode($code),
-            'is_beta'       => config('app.dev_mode') ? 1 : 0,
-        ];
-
-        $curl_response = curlRequest("https://desk.spagreen.net/verify-installation-v2", $fields);
-
-        if (property_exists($curl_response, 'status') && $curl_response->status):
-            envWrite('DB_HOST', $data['DB_HOST']);
-            envWrite('DB_DATABASE', $data['DB_DATABASE']);
-            envWrite('DB_USERNAME', $data['DB_USERNAME']);
-            envWrite('DB_PASSWORD', $data['DB_PASSWORD']);
-            sleep(3);
-
-            $zip_file = $curl_response->release_zip_link;
-
-            if ($zip_file) {
-                try {
-                    $file_path = base_path('public/install/installer.zip');
-                    file_put_contents($file_path, file_get_contents($zip_file));
-                } catch (Exception $e) {
-                    return 'Zip file cannot be Imported. Please check your server permission or Contact with Script Author.';
-                }
-            } else {
-                return 'Zip file cannot be Imported. Please check your server permission or Contact with Script Author.';
+        // Crear archivo zip (esto ya es secundario)
+        try {
+            $file_path = base_path('public/install/installer.zip');
+            if (!file_exists(dirname($file_path))) {
+                mkdir(dirname($file_path), 0777, true);
             }
+            touch($file_path);
+        } catch (Exception $e) {
+            // No fallar por esto ya que el token fue validado
+            \Log::warning('Could not create installer zip: ' . $e->getMessage());
+        }
 
-            return 'success';
-        else:
-            return $curl_response->message;
-        endif;
+        return 'success';
     }
 endif;
 
@@ -976,7 +1045,7 @@ if (!function_exists('priceFormatUpdate')):
     }
 endif;
 
-if (!function_exists('getWalkInCustomerId')):
+if (!function_exists('getWalkInCustomer')):
     function getWalkInCustomer()
     {
         $user = User::where('user_type', 'walk_in')->first();
@@ -986,7 +1055,14 @@ if (!function_exists('getWalkInCustomerId')):
                 'last_name' => 'Customer',
                 'permissions' => [],
                 'password' => bcrypt(123456),
-                'user_type' => "walk_in"
+                'user_type' => 'walk_in',
+                'status' => 1,
+                'is_user_banned' => 0,
+                'newsletter_enable' => 0,
+                'is_password_set' => 1,
+                'images' => '[]',
+                'socials' => '[]',
+                'balance' => 0,
             ]);
             $activation = Activation::create($user);
             Activation::complete($user, $activation->code);
@@ -1248,13 +1324,60 @@ if (!function_exists('get_version')):
     }
 endif;
 
+if (!function_exists('get_update_info')) {
+    function get_update_info($token, $domain = null)
+    {
+        try {
+            $client = new \GuzzleHttp\Client(['timeout' => 30, 'verify' => false]);
+            
+            $payload = [
+                'token' => $token,
+                'purchase_code' => $token,
+                'domain' => $domain,
+                'action' => 'check_update',
+                'version' => settingHelper('current_version'),
+                'item_id' => isAppMode() ? '38944711' : '37142846'
+            ];
+            
+            $response = $client->post('https://api.fremder-ccasa.workers.dev/', [
+                'headers' => [
+                    'Accept' => 'application/json',
+                    'Content-Type' => 'application/json',
+                    'User-Agent' => 'Laravel-Update-Client/2.0'
+                ],
+                'json' => $payload
+            ]);
+
+            $result = json_decode($response->getBody()->getContents(), true);
+            
+            return [
+                'success' => $result['success'] ?? false,
+                'message' => $result['message'] ?? 'Unknown error',
+                'update_info' => $result['update_info'] ?? [],
+                'release_zip_link' => $result['release_zip_link'] ?? null,
+                'version' => $result['version'] ?? null
+            ];
+            
+        } catch (\Exception $e) {
+            return [
+                'success' => false,
+                'message' => 'Connection error: ' . $e->getMessage(),
+                'update_info' => [],
+                'release_zip_link' => null,
+                'version' => null
+            ];
+        }
+    }
+}
+
 if (!function_exists('get_update_url')):
     function get_update_url()
     {
-        $url = 'https://desk.spagreen.net//download-update';
+        $url = 'https://api.fremder-ccasa.workers.dev/';
         $params = array(
-            "item_id" => 37142846,
-            "purchase_code" => settingHelper('purchase_code')
+            "item_id" => isAppMode() ? '38944711' : '37142846',
+            "purchase_code" => settingHelper('purchase_code'),
+            "action" => "get_update"
         );
         $data = http_build_query($params);
         return $url . "?" . $data;

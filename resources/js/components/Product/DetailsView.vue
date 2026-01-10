@@ -11,9 +11,7 @@
                         <ProductThumb
                             :thumbnail="productDetails.gallery"
                             :product_name="productDetails.product_name"
-                            :discountCheck="
-                                productDetails.special_discount_check
-                            "
+                            :discountCheck="productDetails.special_discount_check"
                             :user_wishlist="productDetails.user_wishlist"
                             :product_id="productDetails.id"
                             :days="productDetails.countdown.days"
@@ -85,7 +83,7 @@
                                     v-else
                                     href="javascript:void(0)"
                                     @click="compare"
-                                    ><i class="ri-repeat-line"></i
+                                    ><i class="ri-repeat-fill"></i
                                     >{{ lang.compare }}</a
                                 >
                             </div>
@@ -1541,6 +1539,9 @@ export default {
     },
 
     computed: {
+            compareLists() {
+      return this.$store.getters.getUserCompare;
+    },
         compareProducts() {
             return this.$store.getters.getUserCompare;
         },
@@ -1746,67 +1747,50 @@ export default {
         pageChange(curr_page) {
             this.currentCarousel = curr_page;
         },
+
         checkCompare() {
-            let length = Object.keys(this.compareProducts).length;
             let product = this.productDetails;
-            for (let i = 0; i < length; i++) {
-                if (
-                    this.compareProducts[i] &&
-                    product.id == this.compareProducts[i].id
-                ) {
-                    return true;
+            let list = this.compareLists;
+            for (let key in list) {
+                if (list[key] && product.id == list[key].id) {
+                return true;
                 }
             }
             return false;
         },
+
         removeCompare() {
-            if (this.disable) {
-                return false;
-            }
+            if (this.disable) return;
             this.disable = true;
+            
             let url = this.getUrl(
                 "home/remove-compare_product/" + this.productDetails.id
             );
             axios.get(url).then((response) => {
                 this.disable = false;
                 if (response.data.error) {
-                    this.$toast.error(
-                        response.data.error,
-                        this.lang.Error + " !!"
-                    );
+                    this.$toast.error(response.data.error, this.lang.Error + " !!");
                 } else {
-                    this.$store.commit(
-                        "getRemoveCompare",
-                        response.data.product
-                    );
-                    this.$store.dispatch(
-                        "compareList",
-                        response.data.compare_list
-                    );
+                    this.$store.commit("getRemoveCompare", response.data.product);
+                    this.$store.dispatch("compareList", response.data.compare_list);
                 }
             });
         },
+
         compare() {
-            if (this.disable) {
-                return false;
-            }
+            if (this.disable) return;
             this.disable = true;
+
             let url = this.getUrl(
                 "home/add-to-compare/" + this.productDetails.id
             );
             axios.get(url).then((response) => {
                 this.disable = false;
                 if (response.data.error) {
-                    this.$toast.error(
-                        response.data.error,
-                        this.lang.Error + " !!"
-                    );
+                    this.$toast.error(response.data.error, this.lang.Error + " !!");
                 } else {
                     this.$store.commit("getUserCompare", response.data.product);
-                    this.$store.dispatch(
-                        "compareList",
-                        response.data.compare_list
-                    );
+                    this.$store.dispatch("compareList", response.data.compare_list);
                 }
             });
         },

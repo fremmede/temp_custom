@@ -33,18 +33,22 @@ class AddonRepository implements AddonInterface
     public function install($request)
     {
         $rand_str_dir = Str::random(10);
-        $verify_code = $this->valid_purchase_code($request->purchase_code);
-        if ($verify_code == 'unverified') {
-            return __('There is a problem with your purchase code.Please contact with Envato support team.');
+        
+        $validation = validate_purchase_code_for_access($request->purchase_code, $_SERVER['SERVER_NAME'] ?? null);
+        
+        if (!$validation['success']) {
+            return $validation['message'];
         }
+        
         if (!class_exists('ZipArchive')) {
-            return __('ZipArchive class is not available on your server.Please contact with your hosting provider.');
+            return __('ZipArchive class is not available on your server. Please contact with your hosting provider.');
         }
+        
         $dir = 'public/addons';
         if (!is_dir($dir)) {
             mkdir($dir, 0777, true);
         }
-        //checking zip file
+        
         $base_path = base_path('public/addons/' . $rand_str_dir);
         $storage_path = Storage::disk('local')->put('addons', $request->addon_zip_file);
         $zip = new ZipArchive();
@@ -55,11 +59,10 @@ class AddonRepository implements AddonInterface
         $zip->extractTo($base_path);
         $zip->close();
         Storage::disk('local')->delete($storage_path);
-
-        //checking config.json file
+    
         $read_json = file_get_contents(base_path('public/addons/' . $rand_str_dir . '/config.json'));
         $decoded_json = json_decode($read_json, true);
-
+    
         if ($decoded_json['required_cms_version'] > settingHelper('current_version') || (config('app.mobile_mode') && settingHelper('current_version') >= 115)) {
             File::deleteDirectory($base_path);
             return __('This version is not capable of installing , Please update your CMS.');
@@ -97,7 +100,7 @@ class AddonRepository implements AddonInterface
         }
         $message = __('Addon Updated successfully');
         $addon = Addon::where('addon_identifier', $decoded_json['addon_identifier'])->first();
-
+    
         if (!$addon) {
             $message = __('Addon Updated successfully');
             $addon = new Addon();
@@ -137,34 +140,4 @@ class AddonRepository implements AddonInterface
         return Addon::where('status', 1)->selectRaw('id,name,addon_identifier,version')->get();
     }
 
-    function valid_purchase_code($purchase_code = '')
-    {
-        $purchase_code = urlencode($purchase_code);
-        $verified = "unverified";
-        if (!empty($purchase_code) && $purchase_code != '' && $purchase_code != NULL && strlen($purchase_code) > 24):
-            $url = 'https://api.envato.com/v3/market/author/sale?code=' . $purchase_code;
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (compatible; Envato API Wrapper PHP)');
-
-            $header = array();
-            $header[] = 'Content-length: 0';
-            $header[] = 'Content-type: application/json';
-            $header[] = 'Authorization: Bearer 5CZXrrM34RPf7ukUzCKqod2BAcQJNKE6';
-
-            curl_setopt($ch, CURLOPT_HTTPHEADER, $header);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
-
-            $data = curl_exec($ch);
-            curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            if (!empty($data)):
-                $result = json_decode($data, true);
-                if (isset($result['buyer']) && isset($result['item']['id'])):
-                    return $result;
-                endif;
-            endif;
-        endif;
-        return $verified;
-    }
 }

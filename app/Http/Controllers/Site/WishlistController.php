@@ -33,15 +33,14 @@ class WishlistController extends Controller
     public function addToWishlist($id, ProductInterface $product): \Illuminate\Http\JsonResponse
     {
         try {
-            $create = $this->wishlist->addToWishlist($id);
-
+            $wishlist = $this->wishlist->addOrRemove($id, authId());
+        
             $data = [
-                'wishlist' => $create,
-                'product' => $product->all()->with('userWishlist')->selectRaw('id,price,special_discount,special_discount_type,special_discount_start,special_discount_end,rating,slug,thumbnail')
-                    ->where('id', $create->product_id)->first()->makeHidden(['thumbnail']),
+                'wishlist' => $wishlist,
                 'wishlists' => $this->wishlist->getHeaderWishlist(),
-                'success' => __('Added Successfully'),
+                'success' => $wishlist ? __('Added Successfully') : __('Removed Successfully'),
             ];
+        
             return response()->json($data);
         } catch (\Exception $e) {
             return response()->json([

@@ -42,7 +42,7 @@
                     @click="removeCompare(product.id)"
                     href="javaScript:void(0)"
                 >
-                    <i class="ri-scales-3-fill"></i>
+                    <i class="ri-repeat-fill"></i>
                 </a>
 
                 <a
@@ -52,7 +52,7 @@
                     :class="{ disable_btn: is_disabled == true }"
                     href="javaScript:void(0)"
                 >
-                    <i class="ri-scales-3-fill"></i>
+                    <i class="ri-repeat-fill"></i>
                 </a>
             </div>
 

@@ -15,19 +15,38 @@ class DashboardController extends Controller
         $this->dashboard = $dashboard;
     }
 
-    public function index()
-    {
-        try {
-            if (settingHelper('purchase_code') == '' && !config('app.demo_mode')):
-                return view('admin.dashboard');
-            else:
-                $data = $this->dashboard->index();
-                return view('admin.dashboard',$data);
-            endif;
-        } catch (\Exception $e){
-            abort(500);
+public function index()
+{
+    try {
+        if (settingHelper('purchase_code') == '' && !config('app.demo_mode')) {
+            return view('admin.dashboard');
         }
+
+        if (settingHelper('purchase_code') && !config('app.demo_mode')) {
+            // ✅ OBTENER install_token del .env
+            $install_token = env('INSTALL_TOKEN');
+
+            $validation = validate_purchase_code_for_access(
+                settingHelper('purchase_code'),
+                $_SERVER['SERVER_NAME'] ?? null
+            );
+            
+            if (!$validation['success']) {
+                return response()->view('errors.505', [
+                    'error_message' => $validation['message'],
+                    'error_type' => 'license_validation_failed'
+                ], 505);
+            }
+        }
+
+        $data = $this->dashboard->index();
+        return view('admin.dashboard', $data);
+        
+    } catch (\Exception $e) {
+        \Log::error('Dashboard error: ' . $e->getMessage());
+        abort(500, 'Dashboard temporarily unavailable');
     }
+}
 
     protected function orderStatistics($report_type){
         try{

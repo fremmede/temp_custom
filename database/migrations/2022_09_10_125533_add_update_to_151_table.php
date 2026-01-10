@@ -23,69 +23,61 @@ class AddUpdateTo151Table extends Migration
         $btn_bdr_color  = Setting::where('title', 'button_border_color')->first();
 
         if ($primary_color) {
-            $primary_color->update([
-                'value' => '#ea2424'
-            ]);
+            $primary_color->update(['value' => '#febd0d']);
         } else {
             Setting::create([
                 'title' => 'primary_color',
-                'value' => '#ea2424',
+                'value' => '#febd0d',
             ]);
         }
+
         if ($menu_bg_color) {
-            $menu_bg_color->update([
-                'value' => '#fcb800'
-            ]);
+            $menu_bg_color->update(['value' => '#202124']);
         } else {
             Setting::create([
                 'title' => 'menu_background_color',
-                'value' => '#fcb800',
+                'value' => '#202124',
             ]);
         }
+
         if ($menu_txt_color) {
-            $menu_txt_color->update([
-                'value' => '#444444'
-            ]);
+            $menu_txt_color->update(['value' => '#ffffff']);
         } else {
             Setting::create([
                 'title' => 'menu_text_color',
-                'value' => '#444444',
+                'value' => '#ffffff',
             ]);
         }
+
         if ($menu_active) {
-            $menu_active->update([
-                'value' => '#000000'
-            ]);
+            $menu_active->update(['value' => '#febd0d']);
         } else {
             Setting::create([
                 'title' => 'menu_active_color',
-                'value' => '#000000',
+                'value' => '#febd0d',
             ]);
         }
+
         if ($btn_bg_color) {
-            $btn_bg_color->update([
-                'value' => '#333333'
-            ]);
+            $btn_bg_color->update(['value' => '#333333']);
         } else {
             Setting::create([
                 'title' => 'button_background_color',
                 'value' => '#333333',
             ]);
         }
+
         if ($btn_txt_color) {
-            $btn_txt_color->update([
-                'value' => '#ffffff'
-            ]);
+            $btn_txt_color->update(['value' => '#ffffff']);
         } else {
             Setting::create([
                 'title' => 'button_text_color',
                 'value' => '#ffffff',
             ]);
         }
+
         if ($btn_bdr_color) {
-            $btn_bdr_color->update([
-                'value' => '#333333'
-            ]);
+            $btn_bdr_color->update(['value' => '#333333']);
         } else {
             Setting::create([
                 'title' => 'button_border_color',

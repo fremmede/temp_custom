@@ -436,12 +436,15 @@
 
                         <!-- wishlist -->
                         <router-link
-                            class="action-list d-sm-flex d-none"
+                            class="action-list d-sm-flex"
                             :to="{ name: 'wishlist' }"
                             v-if="authUser && authUser.user_type == 'customer'"
                         >
                             <div class="icon">
                                 <WishlistSVG />
+                                    <div class="count d-lg-none" v-if="wishlists > 0">
+                                        {{ wishlists }}
+                                    </div>                                
                             </div>
                             <div class="content" v-if="wishlists > 0">
                                 <span>{{ wishlists }}</span
@@ -454,7 +457,7 @@
                         </router-link>
 
                         <a
-                            class="action-list d-sm-flex d-none"
+                            class="action-list d-sm-flex"
                             href="javascript:void(0)"
                             v-else
                         >
@@ -531,9 +534,7 @@
                                     </div>
                                     <div class="content">
                                         {{
-                                            authUser.first_name +
-                                            " " +
-                                            authUser.last_name
+                                            authUser.first_name.split(' ')[0]
                                         }}<span
                                             >{{ lang.profile
                                             }}<i
@@ -1350,7 +1351,7 @@ export default {
         // for searching
 
         deleteCart(id) {
-            if (confirm("Are you sure?")) {
+            /* if (confirm("Are you sure?")) { */
                 let url = this.getUrl("cart/delete/" + id);
                 axios.get(url).then((response) => {
                     if (response.data.error) {
@@ -1362,7 +1363,7 @@ export default {
                         this.$store.dispatch("carts", response.data.carts);
                     }
                 });
-            }
+            /* } */
         },
 
         changeLanguage(locale) {

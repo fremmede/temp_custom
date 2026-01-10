@@ -101,42 +101,47 @@ class GeneralSettingsController extends Controller
     public function updateServerForm()
     {
         try {
-            $fields = [
-                'item_id' => isAppMode() ? '38944711' : '37142846',
-                'purchase_code' => settingHelper('purchase_code'),
-                'current_version' => settingHelper('current_version')
-            ];
-
-            $response = false;
-            if (config('app.dev_mode')) {
-                $url = 'https://desk.spagreen.net/version-check-including-beta';
-            } else {
-                $url = 'https://desk.spagreen.net/version-check';
-            }
-            $request  = curlRequest($url, $fields);
-            if (property_exists($request, 'status') && $request->status) {
-                $response = $request->release_info;
-            }
-
-            if (is_bool($response)) {
-                $latest_version    = settingHelper('current_version');
-                $is_old            = settingHelper('current_version') < $latest_version;
+            // Obtener información de actualización
+            $updateInfo = get_update_info(settingHelper('purchase_code'), $_SERVER['SERVER_NAME'] ?? null);
+            
+            if (!$updateInfo['success']) {
+                // Si falla, mostrar versión actual como la más reciente
+                $response = false;
+                $latest_version = settingHelper('current_version');
+                $is_old = false;
                 $next_version_code = 'v'.implode('.', str_split((int) settingHelper('current_version')));
-                $next_version      = (int) settingHelper('current_version');
+                $next_version = (int) settingHelper('current_version');
             } else {
-                $latest_version    = $response->version;
-                $is_old            = settingHelper('current_version') < $latest_version;
-                $next_version      = (int) $latest_version;
-                $next_version_code = 'v'.implode('.', str_split($next_version));
+                // Si hay información de actualización disponible
+                $current_version = (int) settingHelper('current_version');
+                
+                // Determinar qué versión usar según el modo
+                if (isAppMode()) {
+                    $latest_version = (int) $updateInfo['update_info']['app_version'] ?? $current_version;
+                    $version_code = $updateInfo['update_info']['app_version_code'] ?? 'v'.implode('.', str_split($current_version));
+                } else {
+                    $latest_version = (int) $updateInfo['update_info']['web_version'] ?? $current_version;
+                    $version_code = $updateInfo['update_info']['web_version_code'] ?? 'v'.implode('.', str_split($current_version));
+                }
+                
+                $response = (object) [
+                    'version' => $latest_version,
+                    'status' => true
+                ];
+                
+                $is_old = $current_version < $latest_version;
+                $next_version = $latest_version;
+                $next_version_code = 'v' . $version_code;
             }
-
-            $data     = [
-                'response'          => $response,
-                'latest_version'    => settingHelper('current_version'),
-                'is_old'            => $is_old,
-                'next_version'      => $next_version,
+        
+            $data = [
+                'response' => $response,
+                'latest_version' => $latest_version,
+                'is_old' => $is_old,
+                'next_version' => $next_version,
                 'next_version_code' => $next_version_code,
             ];
+            
             return view('admin.settings.updater', $data);
         } catch (\Exception $e) {
             Toastr::error($e->getMessage());

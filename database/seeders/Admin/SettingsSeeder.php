@@ -111,11 +111,11 @@ class SettingsSeeder extends Seeder
         //Store front Theme Options
         Setting::create(['title' => 'primary_color',                           'value'  => '#C9151B',                                  'lang' => 'en']);
         Setting::create(['title' => 'secondary_color',                         'value'  => '#333333',                                  'lang' => 'en']);
-        Setting::create(['title' => 'full_width_menu_background',              'value'  => '1',                                  'lang' => 'en']);
+        Setting::create(['title' => 'full_width_menu_background',              'value'  => '1',                                        'lang' => 'en']);
         Setting::create(['title' => 'menu_background_color',                   'value'  => '#333333',                                  'lang' => 'en']);
         Setting::create(['title' => 'menu_text_color',                         'value'  => '#ffffff',                                  'lang' => 'en']);
         Setting::create(['title' => 'menu_border_bottom_color',                'value'  => '#EEEEEE',                                  'lang' => 'en']);
-        Setting::create(['title' => 'fonts',                                   'value'  => 'Poppins',                                   'lang' => 'en']);
+        Setting::create(['title' => 'fonts',                                   'value'  => 'Poppins',                                  'lang' => 'en']);
 
         //Website SEO
         Setting::create(['title' => 'meta_title',                              'value'  => NULL,                                       'lang' => 'en']);
@@ -171,7 +171,7 @@ class SettingsSeeder extends Seeder
         Setting::create(['title' => 'footer_contact_address',                  'value'  => 'Concord Shopping Complex, Lake City, Khilkhet, Dhaka-1229',                                       'lang' => 'en']);
 
         //Copyright
-        Setting::create(['title' => 'copyright',                               'value'  => "©Yoori by SpaGreen Creative 2022, All Rights Reserved.",                                       'lang' => 'en']);
+        Setting::create(['title' => 'copyright',                               'value'  => "©Yoori by SpaGreen Creative 2025, All Rights Reserved.",                                       'lang' => 'en']);
 
         //Footer Menu
         Setting::create(['title' => 'footer_menu',                             'value'  => 'a:6:{i:0;a:2:{s:5:"label";s:4:"Home";s:3:"url";s:1:"/";}i:1;a:2:{s:5:"label";s:14:"All Categories";s:3:"url";s:10:"categories";}i:2;a:2:{s:5:"label";s:10:"All Brands";s:3:"url";s:6:"brands";}i:3;a:2:{s:5:"label";s:12:"All Products";s:3:"url";s:8:"products";}i:4;a:2:{s:5:"label";s:5:"Blogs";s:3:"url";s:5:"blogs";}i:5;a:2:{s:5:"label";s:9:"Campaigns";s:3:"url";s:9:"campaigns";}}',                                       'lang' => 'en']);
@@ -321,7 +321,7 @@ class SettingsSeeder extends Seeder
         //Reward Configuration
         Setting::create(['title' => 'reward_convert_rate',                      'value'  => 10,                                       'lang' => 'en']);
 
-        Setting::create(['title' => 'admin_panel_copyright_text',                'value' => "©Yoori by SpaGreen Creative 2022, All Rights Reserved.",                                       'lang' => 'en']);
+        Setting::create(['title' => 'admin_panel_copyright_text',                'value' => "©Yoori by SpaGreen Creative 2025, All Rights Reserved.",                                       'lang' => 'en']);
 
         //Shipping Configuration
         Setting::create(['title' => 'shipping_fee_type',                        'value'  => 'product_base',                           'lang' => 'en']);

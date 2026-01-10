@@ -10,19 +10,19 @@
         <!-- wishlist -->
         <div class="product-actions" v-if="authUser">
             <a
-                v-if="user_wishlist"
+                v-if="localWishlist"
                 @click="removeWishlist"
                 href="javascript:void(0)"
                 class="action-btn wishlist"
                 ><i class="ri-heart-3-fill"></i>
             </a>
             <a
-                v-else="!user_wishlist"
-                href="javascript:void(0)"
+                v-else
                 @click="addToWishlist"
+                href="javascript:void(0)"
                 class="action-btn wishlist"
-                ><i class="ri-heart-3-line"></i
-            ></a>
+                ><i class="ri-heart-3-line"></i>
+            </a>
         </div>
         <!-- end wishlist -->
         <swiper
@@ -139,6 +139,8 @@ export default {
 
             timer: null,
             targetDate: 0,
+
+            localWishlist: null,
         };
     },
 
@@ -193,7 +195,7 @@ export default {
                         this.lang.Error + " !!"
                     );
                 } else {
-                    this.user_wishlist = null;
+                    this.localWishlist = null;
                     this.$store.commit(
                         "getRemoveWishlist",
                         response.data.wishlist
@@ -221,20 +223,22 @@ export default {
                     );
                 } else {
                     this.$store.dispatch("wishlists", response.data.wishlists);
-                    this.user_wishlist = response.data.wishlist;
+                    this.localWishlist = response.data.wishlist;
                 }
             });
         },
     },
 
     mounted() {
+        this.localWishlist = this.user_wishlist;
+    
         this.targetDate =
             new Date().getTime() +
             (this.days || 0) * 24 * 60 * 60 * 1000 +
             (this.hours || 0) * 60 * 60 * 1000 +
             (this.minutes || 0) * 60 * 1000 +
             (this.seconds || 0) * 1000;
-
+    
         this.updateTimer();
         this.timer = setInterval(this.updateTimer, 1000);
     },

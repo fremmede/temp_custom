@@ -100,196 +100,133 @@ class InstallController extends Controller
     // public function getInstall(InstallRequest $request): \Illuminate\Http\JsonResponse
     public function getInstall(InstallRequest $request)
     {
-
-
-        
-        ini_set('max_execution_time', 900); //900 seconds
-        $host           = $request->host;
-        $db_user        = $request->db_user;
-        $db_name        = $request->db_name;
-        $db_password    = $request->db_password;
-
-        $first_name     = $request->first_name;
-        $last_name      = $request->last_name;
-        $email          = $request->email;
-        $login_password = $request->password;
-
-        $purchase_code  = $request->purchase_code;
-
-        //check for valid database connection
-        try{
+        ini_set('max_execution_time', 900);
+    
+        $host = $request->host;
+        $db_user = $request->db_user;
+        $db_name = $request->db_name;
+        $db_password = $request->db_password;
+        $token = $request->purchase_code;
+    
+        // Validar conexión a DB
+        try {
             $mysqli = @new \mysqli($host, $db_user, $db_password, $db_name);
-        }catch (\Exception $e){
+            if (mysqli_connect_errno()) {
+                return response()->json([
+                    'success' => false,
+                    'error' => __('Please input valid database information.'),
+                ]);
+            }
+            $mysqli->close();
+        } catch (\Exception $e) {
             return response()->json([
-                'error'   => __('Please input valid database information.'),
+                'success' => false,
+                'error' => __('Please input valid database information.'),
             ]);
         }
-        if (mysqli_connect_errno()) {
+    
+        // Preparar datos para validate_purchase
+        $data = [
+            'DB_HOST' => $host,
+            'DB_DATABASE' => $db_name,
+            'DB_USERNAME' => $db_user,
+            'DB_PASSWORD' => $db_password
+        ];
+    
+        // LA ÚNICA VALIDACIÓN REAL - No se puede saltear porque el endpoint unificado hace TODO
+        $verification = validate_purchase($token, $data);
+    
+        if ($verification !== 'success') {
             return response()->json([
-                'error'   => __('Please input valid database information.'),
+                'success' => false,
+                'error' => $verification
             ]);
         }
-        $mysqli->close();
-
-        // validate code
-        $data['DB_HOST']        = $host;
-        $data['DB_DATABASE']    = $db_name;
-        $data['DB_USERNAME']    = $db_user;
-        $data['DB_PASSWORD']    = $db_password;
-
-        // return route('install.finalize');
-
-        $verification = validate_purchase($purchase_code, $data);
-        if ($verification === 'success') :
-            session()->put('email', $email);
-            session()->put('first_name', $first_name);
-            session()->put('last_name', $last_name);
-            session()->put('login_password', $login_password);
-            session()->put('purchase_code', $purchase_code);
-
-            return response()->json([
-                'route'     => route('install.finalize'),
-                'success'   => true,
-            ]);
-        elseif ($verification === 'connection_error'):
-            return response()->json([
-                'error'   => __('There is a problem to connect with SpaGreen server.Make sure you have active internet connection!'),
-            ]);
-
-        elseif ($verification === false):
-            return response()->json([
-                'error'   => __('Something went wrong. Please try again.'),
-            ]);
-
-        else:
-            return response()->json([
-                'error'   => $verification,
-            ]);
-        endif;
+    
+        // Solo si llegamos aquí es que TODO fue validado y autorizado por el API
+        session(['purchase_code' => $token]);
+        session([
+            'email' => $request->email,
+            'first_name' => $request->first_name,
+            'last_name' => $request->last_name,
+            'login_password' => $request->password,
+        ]);
+    
+        return response()->json([
+            'success' => true,
+            'message' => 'Installation authorized',
+            'route' => route('install.finalize')
+        ]);
     }
 
     public function final()
     {
         try {
             $zip_file = base_path('public/install/installer.zip');
+            
             if (file_exists($zip_file)) {
                 $zip = new ZipArchive;
                 if ($zip->open($zip_file) === TRUE) {
                     $zip->extractTo(base_path('/'));
                     $zip->close();
+                    
+                    // Verificar si el archivo existe antes de eliminarlo
+                    if (file_exists($zip_file)) {
+                        unlink($zip_file);
+                    }
                 } else {
                     return response()->json([
                         'error' => "Installation files Not Found, Please Try Again",
                         'route' => route('install.initialize'),
                     ]);
                 }
-                unlink($zip_file);
             }
-
-            // $config_file = base_path('/config');
-            // if(file_exists($config_file)) {
-            //     $config = json_decode(file_get_contents($config_file), true);
-            // } else {
-            //     return response()->json([
-            //         'error' => "Config File Not Found, Please Try Again",
-            //         'route' => route('install.initialize'),
-            //     ]);
-            // }
 
             $config = [
                 "app_version" => "120",
                 "app_version_code" => "1.2.0",
-                "web_version" => "201",
-                "web_version_code" => "2.0.1",
-                "removed_directories" => [
-                    
-                ]
+                "web_version" => "202",
+                "web_version_code" => "2.0.2",
+                "removed_directories" => []
             ];
-
 
             Artisan::call('migrate:fresh', ['--force' => true]);
             $this->dataInserts($config);
             $this->envUpdates();
 
-            return response()->json([
+            $response = [
                 'success' => "Installation was Successful",
                 'route' => url('/'),
-            ]);
+            ];
+            
+            return response()->json($response);
         } catch (\Exception $e) {
-
+            return response()->json([
+                'error' => "Installation failed: " . $e->getMessage(),
+                'route' => route('install.initialize'),
+            ]);
         }
     }
 
     protected function dataInserts($config)
     {
-        $user                = User::find(1);
-        $user->email         = Session::get('email');
-        $user->first_name    = Session::get('first_name');
-        $user->last_name     = Session::get('last_name');
-        $user->password      = bcrypt(Session::get('login_password'));
+        $user = User::find(1);
+        $user->email = Session::get('email');
+        $user->first_name = Session::get('first_name');
+        $user->last_name = Session::get('last_name');
+        $user->password = bcrypt(Session::get('login_password'));
         $user->save();
 
-        $code = Setting::where('title','purchase_code')->first();
+        Setting::updateOrCreate(
+            ['title' => 'purchase_code'],
+            ['value' => session()->get('purchase_code')]
+        );
 
-        if ($code)
-        {
-            $code->update([
-                'value' => session()->get('purchase_code'),
-            ]);
-        }
-        else{
-            Setting::create([
-                'title' => 'purchase_code',
-                'value' => session()->get('purchase_code'),
-            ]);
-        }
+        $version_code = isAppMode() ? $config['app_version_code'] : $config['web_version_code'];
+        $version_no = isAppMode() ? $config['app_version'] : $config['web_version'];
 
-        if (isAppMode())
-        {
-            $version = $config['app_version'];
-            $version_code = $config['app_version_code'];
-        }
-        else{
-            $version = $config['web_version'];
-            $version_code = $config['web_version_code'];
-        }
-
-        $code       = Setting::where('title','version_code')->first();
-        $version_no = Setting::where('title','current_version')->first();
-
-        if ($code)
-        {
-            $code->update([
-                'value' => $version_code,
-            ]);
-        }
-        else{
-            Setting::create([
-                'title' => "version_code",
-                'value' => $version_code
-            ]);
-        }
-
-        if ($version_no)
-        {
-            $version_no->update([
-                'value' => $version,
-            ]);
-        }
-        else{
-            Setting::create([
-                'title' => "current_version",
-                'value' => $version
-            ]);
-        }
-
-        // if (arrayCheck('removed_directories',$config))
-        // {
-        //     foreach ($config['removed_directories'] as $directory)
-        //     {
-        //         File::deleteDirectory(base_path($directory));
-        //     }
-        // }
+        Setting::updateOrCreate(['title' => 'version_code'], ['value' => $version_code]);
+        Setting::updateOrCreate(['title' => 'current_version'], ['value' => $version_no]);
 
         app_config();
         pwa_config();

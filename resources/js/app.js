@@ -112,6 +112,8 @@ const store = createStore({
 
 import objectToFormDataPlugin from "@/plugins/objectToFormData";
 
+import fixVoidLinks from "@/plugins/fixVoidLinks";
+
 // firebase
 import { initializeApp } from "firebase/app";
 
@@ -161,6 +163,7 @@ app.provide("swiperModules", [
 
 app.use(Countdown);
 app.use(objectToFormDataPlugin);
+app.use(fixVoidLinks);
 app.use(Vue3Autocounter);
 app.use(VueTelInput);
 app.use(VueEasyLightbox);
